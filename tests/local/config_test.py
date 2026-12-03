@@ -4,6 +4,24 @@ import sys
 import unittest
 
 from src.amplitude_experiment.local.config import LocalEvaluationConfig
+from src.amplitude_experiment.server_zone import ServerZone
+
+
+class LocalEvaluationConfigStreamingTestCase(unittest.TestCase):
+    def test_eu_uses_eu_streaming_endpoint(self):
+        config = LocalEvaluationConfig(stream_updates=True, server_zone=ServerZone.EU)
+        self.assertEqual(config.stream_server_url, 'https://stream.lab.eu.amplitude.com')
+
+    def test_us_uses_us_streaming_endpoint(self):
+        config = LocalEvaluationConfig(stream_updates=True, server_zone=ServerZone.US)
+        self.assertEqual(config.stream_server_url, 'https://stream.lab.amplitude.com')
+
+    def test_eu_keeps_custom_streaming_endpoint(self):
+        for url in ('https://stream.example.com', 'https://api.lab.amplitude.com'):
+            with self.subTest(url=url):
+                config = LocalEvaluationConfig(stream_updates=True, server_zone=ServerZone.EU,
+                                               stream_server_url=url)
+                self.assertEqual(config.stream_server_url, url)
 
 
 class LocalEvaluationConfigLoggerTestCase(unittest.TestCase):
