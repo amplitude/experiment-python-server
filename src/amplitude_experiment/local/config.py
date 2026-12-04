@@ -58,7 +58,7 @@ class LocalEvaluationConfig:
                 self.cohort_sync_config.cohort_server_url = EU_COHORT_SYNC_URL
 
         self.stream_server_url = stream_server_url
-        if stream_server_url == DEFAULT_SERVER_URL and server_zone == ServerZone.EU:
+        if stream_server_url == DEFAULT_STREAM_URL and server_zone == ServerZone.EU:
             self.stream_server_url = EU_STREAM_SERVER_URL
 
         self.flag_config_polling_interval_millis = flag_config_polling_interval_millis
