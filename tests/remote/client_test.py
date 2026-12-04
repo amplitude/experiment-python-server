@@ -83,7 +83,8 @@ class RemoteEvaluationClientTestCase(unittest.TestCase):
 
     def test_fetch_failed_with_retry(self):
         with RemoteEvaluationClient(API_KEY, RemoteEvaluationConfig(debug=False, fetch_retries=1,
-                                                                    fetch_timeout_millis=1)) as client:
+                                                                    fetch_timeout_millis=1,
+                                                                    fetch_retry_timeout_millis=1)) as client:
             user = User(user_id='test_user')
             variants = client.fetch(user)
             self.assertEqual({}, variants)
@@ -139,6 +140,35 @@ class RemoteEvaluationClientTestCase(unittest.TestCase):
                 'Authorization': f"Api-Key {API_KEY}",
                 'Content-Type': 'application/json;charset=utf-8'
             })
+
+    def test_fetch_retry_uses_fetch_retry_timeout_millis(self):
+        config = RemoteEvaluationConfig(fetch_retries=2, fetch_timeout_millis=3000, fetch_retry_timeout_millis=7000,
+                                        fetch_retry_backoff_min_millis=1, fetch_retry_backoff_max_millis=1)
+        with RemoteEvaluationClient(API_KEY, config) as client:
+            timeouts = []
+            mock_conn = mock.MagicMock()
+            mock_conn.set_timeout.side_effect = timeouts.append
+            mock_conn.request.side_effect = TimeoutError("timed out")
+            client._connection_pool.acquire = lambda **kwargs: mock_conn
+            client._connection_pool.release = lambda conn: None
+
+            with self.assertRaises(TimeoutError):
+                client.fetch_v2(User(user_id='test_user'))
+            self.assertEqual(3, mock_conn.request.call_count)
+            self.assertEqual([3.0, 7.0, 7.0], timeouts)
+
+    def test_set_timeout_applies_to_open_pooled_connection(self):
+        with RemoteEvaluationClient(API_KEY, RemoteEvaluationConfig(fetch_timeout_millis=3000)) as client:
+            conn = client._connection_pool.acquire()
+            try:
+                self.assertEqual(3.0, conn.conn.timeout)
+                conn.conn.sock = mock.MagicMock()
+                conn.set_timeout(7.0)
+                self.assertEqual(7.0, conn.conn.timeout)
+                conn.conn.sock.settimeout.assert_called_once_with(7.0)
+            finally:
+                conn.conn.sock = None
+                client._connection_pool.release(conn)
 
     @parameterized.expand([
         (300, "Fetch Exception 300", True),
