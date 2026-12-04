@@ -1,6 +1,5 @@
 import logging
 import threading
-import time
 from typing import List, Callable, Optional
 
 from ..evaluation.types import EvaluationFlag
@@ -191,6 +190,7 @@ class FlagConfigUpdaterFallbackRetryWrapper(FlagConfigUpdater):
                 self.stop_main_retry()
                 self.stop_fallback_retry()
             except Exception as e:
+                self.logger.warning(f"Failed to start flag config updater: {e}")
                 if self.fallback_updater is not None:
                     self.fallback_updater.start(_fallback_on_error)
                     self.start_main_retry(_main_on_error)
@@ -215,7 +215,8 @@ class FlagConfigUpdaterFallbackRetryWrapper(FlagConfigUpdater):
 
             def retry_main():
                 while True:
-                    time.sleep(get_duration_with_jitter(self.retry_delay_millis, self.max_jitter_millis) / 1000)
+                    if stopper.wait(get_duration_with_jitter(self.retry_delay_millis, self.max_jitter_millis) / 1000):
+                        break
                     with self.lock:
                         if stopper.is_set():
                             break
@@ -245,8 +246,9 @@ class FlagConfigUpdaterFallbackRetryWrapper(FlagConfigUpdater):
 
             def retry_fallback():
                 while True:
-                    time.sleep(get_duration_with_jitter(self.fallback_start_retry_delay_millis,
-                                                        self.fallback_start_retry_max_jitter_millis) / 1000)
+                    if stopper.wait(get_duration_with_jitter(self.fallback_start_retry_delay_millis,
+                                                             self.fallback_start_retry_max_jitter_millis) / 1000):
+                        break
                     with self.lock:
                         if stopper.is_set():
                             break

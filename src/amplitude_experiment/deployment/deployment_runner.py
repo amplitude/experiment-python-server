@@ -35,7 +35,7 @@ class DeploymentRunner:
         self.flag_updater = FlagConfigUpdaterFallbackRetryWrapper(
             FlagConfigPoller(flag_config_api, flag_config_storage, cohort_loader, cohort_storage, config, logger),
             None,
-            0, 0, config.flag_config_polling_interval_millis, 0,
+            config.flag_config_polling_interval_millis, 0, config.flag_config_polling_interval_millis, 0,
             logger
             )
         if flag_config_stream_api:

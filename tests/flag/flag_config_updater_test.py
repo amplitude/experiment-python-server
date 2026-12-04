@@ -5,9 +5,9 @@ from typing import Optional, Callable
 from unittest import mock
 from unittest.mock import patch
 
-from amplitude_experiment.cohort.cohort_loader import CohortLoader
-from amplitude_experiment.flag import FlagConfigStreamApi
-from amplitude_experiment.flag.flag_config_updater import FlagConfigUpdater, FlagConfigUpdaterFallbackRetryWrapper, \
+from src.amplitude_experiment.cohort.cohort_loader import CohortLoader
+from src.amplitude_experiment.flag import FlagConfigStreamApi
+from src.amplitude_experiment.flag.flag_config_updater import FlagConfigUpdater, FlagConfigUpdaterFallbackRetryWrapper, \
     FlagConfigStreamer
 
 
@@ -97,6 +97,27 @@ class FlagConfigUpdaterFallbackRetryWrapperTest(unittest.TestCase):
         assert self.dummy1.start_count == 1
         assert self.dummy2.start_count == 0
 
+    def test_stop_interrupts_a_pending_retry(self):
+        self.api.retry_delay_millis = 60000
+        self.dummy1.fail_time = 0
+        threads = []
+        thread_class = threading.Thread
+
+        def new_thread(*args, **kwargs):
+            thread = thread_class(*args, **kwargs)
+            thread.daemon = True
+            threads.append(thread)
+            return thread
+
+        with patch('src.amplitude_experiment.flag.flag_config_updater.threading.Thread', side_effect=new_thread):
+            try:
+                self.api.start(None)
+            finally:
+                self.api.stop()
+        self.assertEqual(1, len(threads))
+        threads[0].join(1)
+        self.assertFalse(threads[0].is_alive(), 'stop() left a retry sleeping until its delay expired')
+
     def test_main_start_failed_fallback_start_success_main_start_success_on_retry(self):
         self.dummy1.fail_time = 0
         self.api.start(None)
@@ -114,11 +135,8 @@ class FlagConfigUpdaterFallbackRetryWrapperTest(unittest.TestCase):
     def test_main_start_failed_fallback_start_failed(self):
         self.dummy1.fail_time = 0
         self.dummy2.fail_time = 0
-        try:
+        with self.assertRaises(Exception):
             self.api.start(None)
-            raise Exception()
-        except:
-            pass
         assert self.dummy1.start_count == 1
         assert self.dummy2.start_count == 1
         time.sleep(2)
