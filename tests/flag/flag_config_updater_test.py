@@ -114,11 +114,8 @@ class FlagConfigUpdaterFallbackRetryWrapperTest(unittest.TestCase):
     def test_main_start_failed_fallback_start_failed(self):
         self.dummy1.fail_time = 0
         self.dummy2.fail_time = 0
-        try:
+        with self.assertRaises(Exception):
             self.api.start(None)
-            raise Exception()
-        except:
-            pass
         assert self.dummy1.start_count == 1
         assert self.dummy2.start_count == 1
         time.sleep(2)

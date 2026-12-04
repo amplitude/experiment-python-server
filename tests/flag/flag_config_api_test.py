@@ -1,6 +1,4 @@
 import json
-import threading
-import time
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -45,40 +43,38 @@ class FlagConfigStreamApiTest(unittest.TestCase):
         self.error_count += 1
 
     def test_connect_and_get_data_success(self):
-        with patch.object(self.api.eventsource, 'start') as es:
-            assert self.success_count == 0
-            threading.Thread(target=self.api.start, args=[self.on_success, self.on_error]).start()
-            time.sleep(1)
-            es.call_args[0][0](json.dumps(BARE_FLAG))
+        def connect(on_update, on_error):
+            on_update(json.dumps(BARE_FLAG))
+
+        with patch.object(self.api.eventsource, 'start', side_effect=connect):
+            self.api.start(self.on_success, self.on_error)
             assert self.success_count == 1
             assert self.error_count == 0
 
     def test_connect_timeout(self):
-        with patch.object(self.api.eventsource, 'start') as es:
+        self.api.conn_timeout_millis = 10
+        with patch.object(self.api.eventsource, 'start'):
+            with self.assertRaisesRegex(Exception, "stream connection timeout error"):
+                self.api.start(self.on_success, self.on_error)
             assert self.success_count == 0
             assert self.error_count == 0
-            threading.Thread(target=lambda: self.api.start(self.on_success, self.on_error)).start()
-            time.sleep(3)
-            assert self.success_count == 0
-            assert self.error_count == 1
 
     def test_connect_error(self):
-        with patch.object(self.api.eventsource, 'start') as es:
+        def connect(on_update, on_error):
+            on_error('error')
+
+        with patch.object(self.api.eventsource, 'start', side_effect=connect):
+            with self.assertRaisesRegex(Exception, "stream connection timeout error"):
+                self.api.start(self.on_success, self.on_error)
             assert self.success_count == 0
             assert self.error_count == 0
-            threading.Thread(target=lambda: self.api.start(self.on_success, self.on_error)).start()
-            time.sleep(1)
-            es.call_args[0][1]('error')
-            assert self.success_count == 0
-            assert self.error_count == 1
 
     def test_connect_success_but_error_later(self):
-        with patch.object(self.api.eventsource, 'start') as es:
-            assert self.success_count == 0
-            assert self.error_count == 0
-            threading.Thread(target=lambda: self.api.start(self.on_success, self.on_error)).start()
-            time.sleep(1)
-            es.call_args[0][0](json.dumps(BARE_FLAG))
+        def connect(on_update, on_error):
+            on_update(json.dumps(BARE_FLAG))
+
+        with patch.object(self.api.eventsource, 'start', side_effect=connect) as es:
+            self.api.start(self.on_success, self.on_error)
             assert self.success_count == 1
             assert self.error_count == 0
             es.call_args[0][1]('error')

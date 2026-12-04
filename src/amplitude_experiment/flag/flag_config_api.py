@@ -212,15 +212,15 @@ class FlagConfigStreamApi:
                 else:
                     init_error_event.set()
                     init_finished_event.set()
-                    on_error(data)
 
             t = threading.Thread(target=self.eventsource.start, args=[_on_update, _on_error])
             t.start()
             init_finished_event.wait(self.conn_timeout_millis / 1000)
             if t.is_alive() or not init_finished_event.is_set() or init_error_event.is_set():
                 self.stop()
-                on_error("stream connection timeout error")
-                return
+                # Startup failures must reach the updater's fallback/retry path.
+                # on_error is reserved for failures after a successful start.
+                raise Exception("stream connection timeout error")
 
             # Wait for first update callback to finish before returning.
             init_updated_event.wait()
