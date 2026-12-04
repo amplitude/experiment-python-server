@@ -50,7 +50,7 @@ class StreamStartupTest(unittest.TestCase):
     def test_timeout_keeps_polling_and_retries_until_stream_recovers(self):
         stream_available = threading.Event()
 
-        def connect(on_update, on_error):
+        def connect(on_update, on_error, generation=None):
             if stream_available.is_set():
                 on_update(json.dumps([{
                     'key': 'flag', 'variants': {}, 'segments': [],
@@ -93,7 +93,7 @@ class StreamStartupTest(unittest.TestCase):
     def test_initial_stream_error_starts_fallback_only_once(self):
         connected = threading.Event()
 
-        def connect(on_update, on_error):
+        def connect(on_update, on_error, generation=None):
             on_error('HTTP 503')
             connected.set()
 
@@ -108,6 +108,33 @@ class StreamStartupTest(unittest.TestCase):
         self.assertEqual('polled', self.revision())
         self.assertTrue(self.poller.flag_poller.is_running)
         self.assertFalse(self.wrapper.main_retry_stopper.is_set())
+        self.client.logger.warning.assert_called()
+        self.assertTrue(any('HTTP 503' in str(call) for call in self.client.logger.warning.call_args_list))
+
+    def test_polling_outage_waits_before_retrying_and_recovers(self):
+        retry_attempted = threading.Event()
+
+        def connect(on_update, on_error, generation=None):
+            on_error('HTTP 503')
+
+        self.patch_method(self.stream_api.eventsource, 'start', side_effect=connect)
+        fetch = self.patch_method(self.runner.flag_config_api, 'get_flag_configs',
+                                  return_value=self.flags('initial'))
+        self.client.start()
+
+        def fail():
+            retry_attempted.set()
+            raise RuntimeError('flag API unavailable')
+
+        fetch.side_effect = fail
+        # Trigger the periodic polling failure without waiting for its timer.
+        self.poller.flag_poller.function()
+        retry_attempted.clear()
+        self.assertFalse(retry_attempted.wait(0.03), 'polling retried without its configured delay')
+        self.assertTrue(retry_attempted.wait(1))
+        fetch.side_effect = None
+        fetch.return_value = self.flags('recovered')
+        self.wait_for(lambda: self.revision() == 'recovered')
 
 
 if __name__ == '__main__':
