@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
-from amplitude_experiment.flag.flag_config_api import FlagConfigStreamApi
+from src.amplitude_experiment.flag.flag_config_api import FlagConfigStreamApi
 
 
 def response(code: int, body: dict = None):

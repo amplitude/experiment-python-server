@@ -4,9 +4,9 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from amplitude_experiment.evaluation.types import EvaluationFlag
-from amplitude_experiment.local.client import LocalEvaluationClient
-from amplitude_experiment.local.config import LocalEvaluationConfig
+from src.amplitude_experiment.evaluation.types import EvaluationFlag
+from src.amplitude_experiment.local.client import LocalEvaluationClient
+from src.amplitude_experiment.local.config import LocalEvaluationConfig
 
 
 class StreamStartupTest(unittest.TestCase):

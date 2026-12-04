@@ -5,9 +5,9 @@ from typing import Optional, Callable
 from unittest import mock
 from unittest.mock import patch
 
-from amplitude_experiment.cohort.cohort_loader import CohortLoader
-from amplitude_experiment.flag import FlagConfigStreamApi
-from amplitude_experiment.flag.flag_config_updater import FlagConfigUpdater, FlagConfigUpdaterFallbackRetryWrapper, \
+from src.amplitude_experiment.cohort.cohort_loader import CohortLoader
+from src.amplitude_experiment.flag import FlagConfigStreamApi
+from src.amplitude_experiment.flag.flag_config_updater import FlagConfigUpdater, FlagConfigUpdaterFallbackRetryWrapper, \
     FlagConfigStreamer
 
 
