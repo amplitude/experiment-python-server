@@ -37,6 +37,15 @@ class WrapperHTTPConnection:
             self.close()
             raise e
 
+    def set_timeout(self, timeout: float) -> None:
+        """
+        Set the timeout used by the following requests on this connection
+        :param timeout: Timeout in seconds
+        """
+        self.conn.timeout = timeout
+        if self.conn.sock is not None:
+            self.conn.sock.settimeout(timeout)
+
     def close(self) -> None:
         self.conn.close()
         self.is_available = False

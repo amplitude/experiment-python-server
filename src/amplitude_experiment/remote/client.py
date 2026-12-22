@@ -125,7 +125,7 @@ class RemoteEvaluationClient:
         for i in range(self.config.fetch_retries):
             sleep(delay_millis / 1000.0)
             try:
-                return self.__do_fetch(user, fetch_options)
+                return self.__do_fetch(user, fetch_options, self.config.fetch_retry_timeout_millis)
             except Exception as e:
                 self.logger.error(f"[Experiment] Retry failed: {e}")
                 err = e
@@ -133,7 +133,7 @@ class RemoteEvaluationClient:
                                self.config.fetch_retry_backoff_max_millis)
         raise err
 
-    def __do_fetch(self, user, fetch_options: FetchOptions = None):
+    def __do_fetch(self, user, fetch_options: FetchOptions = None, timeout_millis: int = None):
         start = time.time()
         user_context = self.__add_context(user)
         headers = {
@@ -164,6 +164,9 @@ class RemoteEvaluationClient:
             raise TimeoutError(f"Timed out waiting {acquire_timeout_millis}ms for a connection "
                                f"from the pool (max_size={self._connection_pool.max_size})")
         try:
+            if timeout_millis is None:
+                timeout_millis = self.config.fetch_timeout_millis
+            conn.set_timeout(timeout_millis / 1000)
             response = conn.request('POST', '/sdk/v2/vardata?v=0', body, headers)
             elapsed = '%.3f' % ((time.time() - start) * 1000)
             self.logger.debug(f"[Experiment] Fetch complete in {elapsed} ms")
