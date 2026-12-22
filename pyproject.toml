@@ -3,7 +3,7 @@ version_variables = [
     "src/amplitude_experiment/version.py:__version__"
 ]
 major_on_zero = true
-build_command = "pip install build && python -m build"
+build_command = "pip install --require-hashes -r requirements-build.txt && python -m build --no-isolation"
 commit_message = "chore(release): Bump version to {version}"
 commit_author = "amplitude-sdk-bot <amplitude-sdk-bot@users.noreply.github.com>"
 
